@@ -1,0 +1,55 @@
+--- a/walk.h
++++ b/walk.h
+@@ -342,21 +342,25 @@
+         for (int i = 0; i < nk; i += 8) { Z hy = _mm512_load_si512(kh + i); unsigned t = tailMask(nk - i), m = flt16(sf, fw, _mm512_sub_epi64(HW, hy), _mm512_add_epi64(HW, hy)) & (t | t << 8);
+             if (m) eachBit(m, [&](int l) { u64 k = kv[i + (l & 7)]; if (l >= 8) ph.push_back({w2 + k, w2, 0}); else if (k != w2) ph.push_back({k > w2 ? k - w2 : w2 - k, w2, 0}); }); }
+     }
++    int fx = -1, fLim = 0; vector<u64> fPlan;
+     bool rebuildMove() { PFS(15, "rebuildMove");
+         stRb++;
+-        int x; int guard = 0; do { x = al[rng(nal)]; } while (fre(x) && ++guard < 100);
++        int x; int guard = 0; bool up1 = false; int f = 0;
++        if (fx >= 0) { x = fx; computeRm(x, 0); fPlan.clear(); }      // prets : refaire x, sans rien enlever, avec au plus fLim valeurs nouvelles
++        else {
++        do { x = al[rng(nal)]; } while (fre(x) && ++guard < 100);
+         if (fre(x) || !anyRm(x)) return false;
+-        bool up1 = gcMode ? rng.u() < gcUp : cost() + 1 <= best + cap && rng.u() < rbUpP;
+-        int f = computeRm(x, oRmCap);
+-        if (!(f >= 2 || (f == 1 && up1))) { releaseRm(); return false; }
++        up1 = gcMode ? rng.u() < gcUp : cost() + 1 <= best + cap && rng.u() < rbUpP;
++        f = computeRm(x, oRmCap);
++        if (!(f >= 2 || (f == 1 && up1))) { releaseRm(); return false; } }
+         stHeavy++; syncPairs(); closureK(); loadK(); if (onHeavy) onHeavy(x, f);
+-        const u64 X = rb.X; const int lim = f + (up1 ? 1 : 0); int nh = 0;
++        const u64 X = rb.X; const int lim = fx >= 0 ? fLim : f + (up1 ? 1 : 0); int nh = 0;
+         u64 bp[8]; int nbp = 0, bestC = 99, ties = 0, kind = 1, bKind = 1, bScore = 0;
+         auto offer = [&](const u64* pl, int n) {
+             if (nh > nhMax) return; nh++; stOffer++; if (offLog) offLog->push_back(vector<u64>(pl, pl + n));
+             if (hasPban) for (int i = 0; i < n; i++) if (pban.has(pl[i])) return;
+             int c = 0, kept = 0; for (int i = 0; i < n; i++) { int s = look(pl[i]); if (s < 0) c++; else if (gone[s]) kept++; }     // gone[] = Rm
+-            if (c > lim || (kept == n && n >= f)) return;        // too expensive, or the old way
++            if (c > lim || (fx < 0 && kept == n && n >= f)) return;        // too expensive, or the old way
+             int net = c - (f - kept);
+             int sc = 0; if (oPref && net <= bestC) for (int i = 0; i < n; i++) if (look(pl[i]) < 0) sc += min<int>((int)pt.count(pl[i]), 4) - 1;     // oPref: among equal plans take new values that already have further relations with V
+             if (net < bestC || (net == bestC && sc > bScore)) { bestC = net; ties = 1; } else if (net != bestC || sc < bScore || rng(++ties)) return;
+@@ -368,7 +372,7 @@
+         auto& w2m = scW; w2m.clear(); bool okM[MV], okP[MV];
+         auto first = [&](u64 w) -> bool { if (w == X) return false; if (inKv(w)) { offer(nullptr, 0); return false; } if (inS1x(w)) { offer(&w, 1); return false; } return true; };
+         for (int i = 0; i < nk; i++) { okM[i] = okP[i] = false; invOps(X, kv[i], L, [&](u64 w, int code) { bool r = first(w); if (code < 2) okM[i] = r; else if (code == 2) okP[i] = r; else if (r) w2m.push_back(w); }); }
+-        if (bestC > -f + 1) { PFS(20, "search");
++        if (bestC > -f + 1 && lim >= 2) { PFS(20, "search");
+             // plans {w1, w2} with w1, w2 new: X = k o w2, w2 = k' o w1 (w1 in S1), or X = w1 o w2 (both in S1).
+             // Additive solutions X = +-a +-b +-c +-d (a..d in K): among 4 values two share a class (index mod 3), so only pairs inside a class are
+             // probed; a hit is expanded to all six pairs of its solution. hs = signed pairs with |X +- a +- b| in K o K.
+@@ -422,9 +426,10 @@
+               size_t off = n ? rng(n) : 0;
+               for (size_t q = 0; q < n && nh < nhMax; q++) { PH& h = p2[q + off < n ? q + off : q + off - n]; u64 pl[2] = {h.w1, h.w2a}; offer(pl, 2); offer(pl, 2); } }
+         }
+-        if (oDeep && f >= oDeepMin && bestC > -1 && sNow <= sDeep && (oDp >= 1 || rng.u() < oDp)) { nh = 0; deepNear(X, f, lim, bestC, kind, offer); }
++        if (oDeep && (fx >= 0 ? fLim >= 3 && bestC > 2 : f >= oDeepMin && bestC > -1) && sNow <= sDeep && (oDp >= 1 || rng.u() < oDp)) { nh = 0; deepNear(X, f, lim, bestC, kind, offer); }
+         vector<int> Rm = rb.Rm;
+         releaseRm();
++        if (fx >= 0) { if (bestC > fLim) return false; fPlan.assign(bp, bp + nbp); return true; }
+         if (bestC > (up1 ? 1 : 0)) return false;
+         if (bKind >= 3 && bestC >= 0 && (bestC ? oDup : oNeu) < 1 && rng.u() >= (bestC ? oDup : oNeu)) return false;
+         stRbHit++; vector<u64> bestPlan(bp, bp + nbp); dHit[bKind]++; ll c0 = cost(); bool ok = applyPlan(x, Rm, bestPlan, up1 ? 1 : 0); if (ok) { dAcc[bKind]++; dGain[bKind] += c0 - cost(); } return ok;
