@@ -1,0 +1,12 @@
+numpy
+pytest
+ruff
+
+# Recombinaison et ordonnancement par CP-SAT (src/zero, src/registres)
+ortools
+
+# Classement des valeurs clés (experiments/apprentissage)
+lightgbm
+
+# Téléchargement des données
+kaggle

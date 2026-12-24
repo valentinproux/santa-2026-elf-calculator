@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# Données Kaggle : les règles interdisent de les redistribuer
+data/*
+!data/README.md
+
+# Soumissions de travail : seules les versions de référence sont suivies
+submissions/*
+!submissions/README.md
+!submissions/base_123806.csv
+!submissions/base_123806.csv.origins.csv
+!submissions/recherche_locale.csv
+!submissions/zero.csv
+*.zip
+
+# Binaires et fichiers de travail
+*.o
+*.so
+build/
+
+# Fichiers locaux
+.*/
+!.github/
+.DS_Store
