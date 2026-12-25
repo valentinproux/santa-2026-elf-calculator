@@ -48,7 +48,7 @@ Sources publiques de la base à 123 871, telles que citées par son auteur :
 S'y ajoutent des notebooks publics : `kirilltym/124-518-find-a-shortcut-from-scratch-on-cpu`,
 `goodpjw2008/santa-2026-deep-rebuild-annealing-*`, `minoriendou/*` et `leoprovorov/*`.
 
-**À régler avant toute soumission ou publication** : les licences de `georgymamarin` et de `viktorbarbarich`.
+**Encore à clarifier, et à régler avant toute soumission** : les licences de `georgymamarin` et de `viktorbarbarich`.
 
 ## Longueurs publiées
 
